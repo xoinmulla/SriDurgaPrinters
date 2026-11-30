@@ -111,7 +111,7 @@ function customerError($errors, $field)
             <div class="col-md-6">
 
                 <label class="form-label">
-                    Email ID
+                    Email ID <span class="required">*</span>
                 </label>
 
                 <input type="email"

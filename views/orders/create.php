@@ -160,12 +160,12 @@ if (empty($oldItems)) {
                     <span id="infoGST"></span>
                 </div>
 
-                <div class="col-md-2">
+                <!-- <div class="col-md-2">
                     <small>Previous Pending</small>
                     <strong class="text-danger">
                         Payment integration pending
                     </strong>
-                </div>
+                </div> -->
 
             </div>
 
@@ -232,16 +232,19 @@ if (empty($oldItems)) {
 
                                     <?php foreach ($products as $product): ?>
 
-                                        <option value="<?= (int) $product['id'] ?>" data-price="<?= htmlspecialchars(
-                                               (string) $product['price']
-                                           ) ?>" <?= (
-                                                ($item['product_id'] ?? '') ==
-                                                $product['id']
-                                            ) ? 'selected' : '' ?>>
+                                        <option value="<?= (int) $product['id'] ?>" data-front-price="<?= htmlspecialchars(
+                                               (string) $product['price'],
+                                               ENT_QUOTES,
+                                               'UTF-8'
+                                           ) ?>" data-front-back-price="<?= htmlspecialchars(
+                                                (string) ($product['front_back_price'] ?? $product['price']),
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            ) ?>" <?= (
+                                                 ($item['product_id'] ?? '') == $product['id']
+                                             ) ? 'selected' : '' ?>>
 
-                                            <?= htmlspecialchars(
-                                                $product['product_name']
-                                            ) ?>
+                                            <?= htmlspecialchars($product['product_name']) ?>
 
                                         </option>
 
@@ -398,20 +401,18 @@ if (empty($oldItems)) {
                                 ['Glossy', 'Matte', 'Velvet'] as $type
                             ): ?>
 
-                                <option value="<?= $type ?>" <?= (
-                                      ($formData['lamination_type'] ?? 'Glossy')
-                                      === $type
-                                  ) ? 'selected' : '' ?>>
-
-                                    <?= $type ?>
-
-                                    (₹<?= number_format(
-                                        (float) ($pricingSettings[
-                                            'lamination_' . strtolower($type)
-                                        ] ?? 0),
-                                        2
-                                    ) ?>)
-
+                                <?php
+                                $laminationKey = 'lamination_' . strtolower($type);
+                                $frontRate = (float) ($pricingSettings[$laminationKey] ?? 0);
+                                $frontBackRate = (float) ($pricingSettings[$laminationKey . '_front_back'] ?? $frontRate);
+                                ?>
+                                <option value="<?= htmlspecialchars($type) ?>"
+                                    data-front-rate="<?= htmlspecialchars((string) $frontRate) ?>"
+                                    data-front-back-rate="<?= htmlspecialchars((string) $frontBackRate) ?>"
+                                    <?= (($formData['lamination_type'] ?? 'Glossy') === $type) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($type) ?>
+                                    (Front ₹<?= number_format($frontRate, 2) ?> /
+                                    Front &amp; Back ₹<?= number_format($frontBackRate, 2) ?>)
                                 </option>
 
                             <?php endforeach; ?>
@@ -711,9 +712,18 @@ if (empty($oldItems)) {
 
                 const option = productSelect.selectedOptions[0];
 
-                const price = option && option.dataset.price
-                    ? Number(option.dataset.price)
-                    : 0;
+                const side = row.querySelector('.side-select').value;
+
+                let price = 0;
+
+                if (option && option.value) {
+
+                    if (side === 'Front & Back') {
+                        price = Number(option.dataset.frontBackPrice || 0);
+                    } else {
+                        price = Number(option.dataset.frontPrice || 0);
+                    }
+                }
 
                 const quantity = Math.max(
                     0,
@@ -753,17 +763,16 @@ if (empty($oldItems)) {
                     'Velvet': 'lamination_velvet'
                 };
 
-                const priceKey = priceKeys[type];
+                const basePriceKey = priceKeys[type];
 
-                if (priceKey) {
+                if (basePriceKey) {
+                    // Back-only retains the existing Front rate for compatibility.
+                    const priceKey = laminationSide.value === 'Front & Back'
+                        ? basePriceKey + '_front_back'
+                        : basePriceKey;
 
                     const rate = getRate(priceKey);
-
-                    const sideMultiplier =
-                        laminationSide.value === 'Front & Back' ? 2 : 1;
-
-                    laminationAmount =
-                        totalQuantity * rate * sideMultiplier;
+                    laminationAmount = totalQuantity * rate;
                 }
             }
 
@@ -851,6 +860,9 @@ if (empty($oldItems)) {
 
             row.querySelector('.quantity-input')
                 .addEventListener('input', calculateTotals);
+
+            row.querySelector('.side-select')
+                .addEventListener('change', calculateTotals);
 
             row.querySelector('.remove-item')
                 .addEventListener('click', function () {

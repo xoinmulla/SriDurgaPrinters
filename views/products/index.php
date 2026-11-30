@@ -101,7 +101,8 @@ $products = $products ?? [];
                         <tr>
                             <th>NO</th>
                             <th>Product Name</th>
-                            <th>Price (₹)</th>
+                            <th>Front Price (₹)</th>
+                            <th>Front & Back Price (₹)</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -162,6 +163,17 @@ $products = $products ?? [];
                                         <?php endif; ?>
 
                                     </td>
+                                    <td>
+                                        <?php if ($product['front_back_price'] !== null): ?>
+                                            ₹
+                                            <?= number_format(
+                                                (float) $product['front_back_price'],
+                                                2
+                                            ) ?>
+                                        <?php else: ?>
+                                            <span class="text-secondary">Not set</span>
+                                        <?php endif; ?>
+                                    </td>
 
                                     <td>
 
@@ -182,7 +194,7 @@ $products = $products ?? [];
                         <?php else: ?>
 
                             <tr>
-                                <td colspan="4" class="text-center py-5">
+                                <td colspan="5" class="text-center py-5">
                                     No products found.
                                 </td>
                             </tr>
@@ -298,6 +310,8 @@ $products = $products ?? [];
                     <small class="text-secondary">
                         Configure prices for each lamination type
                     </small>
+                    <br>
+                    <br>
 
                     <?php
                     $laminations = [
@@ -307,24 +321,34 @@ $products = $products ?? [];
                     ];
                     ?>
 
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><small class="text-secondary fw-semibold">Type</small></div>
+                        <div class="col-4"><small class="text-secondary fw-semibold">Front Price (₹)</small></div>
+                        <div class="col-4"><small class="text-secondary fw-semibold">Front &amp; Back (₹)</small></div>
+                    </div>
+
                     <?php foreach ($laminations as $label => $key): ?>
-
-                        <div class="pricing-row">
-
-                            <label><?= $label ?></label>
-
-                            <div class="pricing-input">
-
-                                <span>₹</span>
-
-                                <input type="number" name="<?= $key ?>" value="<?= htmlspecialchars(
-                                      (string) $pricingSettings[$key]
-                                  ) ?>" min="0" step="0.01" required>
-
+                        <div class="row g-2 align-items-center mb-3">
+                            <div class="col-4">
+                                <label class="mb-0 fw-semibold"><?= htmlspecialchars($label) ?></label>
                             </div>
-
+                            <div class="col-4">
+                                <div class="pricing-input">
+                                    <span>₹</span>
+                                    <input type="number" name="<?= htmlspecialchars($key) ?>"
+                                        value="<?= htmlspecialchars((string) ($pricingSettings[$key] ?? 0)) ?>" min="0"
+                                        step="0.01" required>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="pricing-input">
+                                    <span>₹</span>
+                                    <input type="number" name="<?= htmlspecialchars($key . '_front_back') ?>"
+                                        value="<?= htmlspecialchars((string) ($pricingSettings[$key . '_front_back'] ?? 0)) ?>"
+                                        min="0" step="0.01" required>
+                                </div>
+                            </div>
                         </div>
-
                     <?php endforeach; ?>
 
                 </div>

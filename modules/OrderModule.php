@@ -107,7 +107,23 @@ class OrderModule
             }
 
             // Always use database price, never browser price.
-            $unitPrice = (float) $product['price'];
+            // Always use database price, never browser price.
+            if ($printingSide === 'Front') {
+
+                $unitPrice = (float) $product['price'];
+
+            } elseif ($printingSide === 'Front & Back') {
+
+                $unitPrice = (float) (
+                    $product['front_back_price'] ?? $product['price']
+                );
+
+            } else {
+
+                // Back-only printing retains the existing Front price
+                // until a separate Back price is introduced.
+                $unitPrice = (float) $product['price'];
+            }
 
             if (!is_finite($unitPrice) || $unitPrice < 0) {
                 $errors["items.$index.price"] = 'Invalid product price.';
@@ -135,8 +151,11 @@ class OrderModule
         $requiredPricing = [
             'half_cutting',
             'lamination_glossy',
+            'lamination_glossy_front_back',
             'lamination_matte',
+            'lamination_matte_front_back',
             'lamination_velvet',
+            'lamination_velvet_front_back',
             'creasing_option_1',
             'creasing_option_2'
         ];
@@ -216,15 +235,18 @@ class OrderModule
 
                 $priceKey = $laminationPrices[$laminationType];
 
+                // Existing setting remains the Front rate.
+                // Front & Back uses its own separately configured rate.
+                if ($laminationSide === 'Front & Back') {
+                    $priceKey .= '_front_back';
+                }
+
                 if (isset($pricing[$priceKey])) {
 
                     $rate = (float) $pricing[$priceKey];
 
-                    $sideMultiplier =
-                        $laminationSide === 'Front & Back' ? 2 : 1;
-
                     $laminationAmount = round(
-                        $totalQuantity * $rate * $sideMultiplier,
+                        $totalQuantity * $rate,
                         2
                     );
 

@@ -41,11 +41,14 @@ class ProductOps
     }
 
     // Add product
+    // Add product
     public function create($data)
     {
         $stmt = $this->conn->prepare(
-            "INSERT INTO products (product_name, price)
-             VALUES (:product_name, :price)"
+            "INSERT INTO products
+            (product_name, price, front_back_price)
+         VALUES
+            (:product_name, :price, :front_back_price)"
         );
 
         $stmt->execute($data);
@@ -58,9 +61,10 @@ class ProductOps
     {
         $stmt = $this->conn->prepare(
             "UPDATE products
-             SET product_name = :product_name,
-                 price = :price
-             WHERE id = :id"
+         SET product_name = :product_name,
+             price = :price,
+             front_back_price = :front_back_price
+         WHERE id = :id"
         );
 
         $data['id'] = $id;
@@ -101,8 +105,11 @@ class ProductOps
         $allowedKeys = [
             'half_cutting',
             'lamination_glossy',
+            'lamination_glossy_front_back',
             'lamination_matte',
+            'lamination_matte_front_back',
             'lamination_velvet',
+            'lamination_velvet_front_back',
             'creasing_option_1',
             'creasing_option_2'
         ];

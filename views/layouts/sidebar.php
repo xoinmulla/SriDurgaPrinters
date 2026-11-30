@@ -21,7 +21,12 @@ $menuItems = [
         'label' => 'Payments',
         'icon' => 'fa-wallet',
         'url' => 'payments'
-    ]
+    ],
+    'reports' => [
+        'label' => 'Reports',
+        'icon' => 'fa-chart-line',
+        'url' => 'reports'
+]
 ];
 ?>
 

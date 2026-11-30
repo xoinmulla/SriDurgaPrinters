@@ -79,6 +79,17 @@ $router->post('/customers/update', [
 ]);
 
 
+// CUSTOMER CONSOLIDATED BILL ROUTES
+$router->get('/customer-bills/gst', [
+    'CustomerBillController',
+    'gst'
+]);
+
+$router->get('/customer-bills/cash', [
+    'CustomerBillController',
+    'cash'
+]);
+
 // PRODUCT MODULE
 
 // Product listing
@@ -183,6 +194,31 @@ $router->post('/payments/update', [
     'update'
 ]);
 
+// ==========================================
+// REPORT MANAGEMENT ROUTES
+// ==========================================
 
+$router->get('/reports', [
+    'ReportController',
+    'index'
+]);
+
+// Save date-wise printing progress
+$router->post('/reports/printing-save', [
+    'ReportController',
+    'savePrintingProgress'
+]);
+
+// Customer-wise PDF download
+$router->get('/reports/customer-pdf', [
+    'ReportController',
+    'customerPdf'
+]);
+
+// Daily PDF download
+$router->get('/reports/daily-pdf', [
+    'ReportController',
+    'dailyPdf'
+]);
 // Run application
 $router->dispatch();

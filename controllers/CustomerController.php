@@ -4,6 +4,7 @@ class CustomerController extends Controller
 {
     private CustomerOps $customerOps;
     private CustomerModule $customerModule;
+    private CustomerBillOps $customerBillOps;
 
     public function __construct()
     {
@@ -14,6 +15,9 @@ class CustomerController extends Controller
         );
 
         $this->customerModule = new CustomerModule();
+        $this->customerBillOps = new CustomerBillOps(
+            $database->connect()
+        );
     }
 
     // Customer listing
@@ -146,12 +150,14 @@ class CustomerController extends Controller
 
         // Fetch customer order and payment summary
         $summary = $this->customerOps->getCustomerSummary($id);
+        $orders = $this->customerBillOps->getCustomerOrders($id);
 
         $this->view('customers/view', [
             'pageTitle' => 'Customer Details',
             'currentPage' => 'customers',
             'customer' => $customer,
-            'summary' => $summary
+            'summary' => $summary,
+            'orders' => $orders
         ]);
     }
 

@@ -1,4 +1,3 @@
-
 <?php
 require __DIR__ . '/../layouts/header.php';
 ?>
@@ -10,8 +9,7 @@ require __DIR__ . '/../layouts/header.php';
         <p>View product information and pricing</p>
     </div>
 
-    <a href="<?= BASE_URL ?>/products/edit?id=<?= (int)$product['id'] ?>"
-       class="btn-primary-custom">
+    <a href="<?= BASE_URL ?>/products/edit?id=<?= (int) $product['id'] ?>" class="btn-primary-custom">
 
         <i class="fa-solid fa-pen me-2"></i>
         Edit Product
@@ -67,7 +65,7 @@ require __DIR__ . '/../layouts/header.php';
 
                 <?php if ($product['price'] !== null): ?>
 
-                    ₹<?= number_format((float)$product['price'], 2) ?>
+                    ₹<?= number_format((float) $product['price'], 2) ?>
 
                 <?php else: ?>
 
@@ -75,6 +73,24 @@ require __DIR__ . '/../layouts/header.php';
 
                 <?php endif; ?>
 
+            </h4>
+
+        </div>
+
+        <div class="col-md-6">
+
+            <label class="details-label">Front & Back Price</label>
+
+            <h4 class="text-success">
+                <?php if ($product['front_back_price'] !== null): ?>
+                    ₹
+                    <?= number_format(
+                        (float) $product['front_back_price'],
+                        2
+                    ) ?>
+                <?php else: ?>
+                    Price not set
+                <?php endif; ?>
             </h4>
 
         </div>
@@ -101,8 +117,7 @@ require __DIR__ . '/../layouts/header.php';
 
     <hr>
 
-    <a href="<?= BASE_URL ?>/products"
-       class="btn-outline-custom">
+    <a href="<?= BASE_URL ?>/products" class="btn-outline-custom">
         Back to Products
     </a>
 

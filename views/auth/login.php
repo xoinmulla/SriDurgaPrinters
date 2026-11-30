@@ -147,10 +147,7 @@ $error = $error ?? '';
             Welcome Back
         </h1>
 
-        <p class="login-description">
-            Sign in to access your management dashboard.
-        </p>
-
+        
         <?php if ($error !== ''): ?>
 
             <div class="alert alert-danger py-2 small">

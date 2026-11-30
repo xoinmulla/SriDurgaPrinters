@@ -119,6 +119,17 @@ function customerDisplay($value)
 
     </div>
 
+    <!-- <div class="d-flex flex-wrap gap-2 mt-3">
+        <a href="<?= BASE_URL ?>/customer-bills/gst?customer_id=<?= $customerId ?>" target="_blank" rel="noopener"
+            class="btn-primary-custom">
+            <i class="fa-solid fa-file-invoice me-2"></i> Generate GST Bill
+        </a>
+        <a href="<?= BASE_URL ?>/customer-bills/cash?customer_id=<?= $customerId ?>" target="_blank" rel="noopener"
+            class="btn-outline-custom">
+            <i class="fa-solid fa-receipt me-2"></i> Generate Without GST Bill
+        </a>
+    </div> -->
+
     <hr>
 
     <!-- CUSTOMER SUMMARY -->
@@ -208,6 +219,49 @@ function customerDisplay($value)
         </div>
 
     </div>
+
+    <hr class="my-4">
+
+    <!-- CONSOLIDATED BILL ORDER SCOPE -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h5 class="mb-1">Order History Included in Consolidated Bill</h5>
+            <small class="text-secondary">The bill actions above include all orders listed for this customer.</small>
+        </div>
+        <span class="status-badge"><?= count($orders ?? []) ?> Orders</span>
+    </div>
+
+    <?php if (empty($orders)): ?>
+        <div class="text-secondary py-3">No orders are available for this customer yet.</div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Order Date</th>
+                        <th class="text-end">Order Amount</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($orders as $billOrder): ?>
+                        <tr>
+                            <td><?= customerDisplay($billOrder['order_number'] ?? ('#' . $billOrder['id'])) ?></td>
+                            <td><?= !empty($billOrder['order_date']) ? date('d M Y', strtotime($billOrder['order_date'])) : '—' ?>
+                            </td>
+                            <td class="text-end">₹<?= number_format((float) $billOrder['bill_payable_amount'], 2) ?></td>
+                            <td class="text-end text-success">₹<?= number_format((float) $billOrder['total_paid'], 2) ?></td>
+                            <td
+                                class="text-end <?= (float) $billOrder['pending_amount'] > 0.009 ? 'text-danger' : 'text-success' ?>">
+                                ₹<?= number_format((float) $billOrder['pending_amount'], 2) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 
     <div class="mt-4">
         <a href="<?= BASE_URL ?>/customers" class="btn-outline-custom">

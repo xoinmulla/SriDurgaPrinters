@@ -38,10 +38,10 @@ class OrderOps
     public function getProducts()
     {
         $stmt = $this->conn->query(
-            "SELECT id, product_name, price
-             FROM products
-             WHERE status = 'active'
-             ORDER BY product_name ASC"
+            "SELECT id, product_name, price, front_back_price
+         FROM products
+         WHERE status = 'active'
+         ORDER BY product_name ASC"
         );
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -51,9 +51,9 @@ class OrderOps
     public function getProductById($id)
     {
         $stmt = $this->conn->prepare(
-            "SELECT id, product_name, price
-             FROM products
-             WHERE id = :id AND status = 'active'"
+            "SELECT id, product_name, price, front_back_price
+         FROM products
+         WHERE id = :id AND status = 'active'"
         );
 
         $stmt->execute(['id' => $id]);
