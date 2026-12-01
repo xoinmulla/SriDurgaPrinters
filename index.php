@@ -159,7 +159,11 @@ $router->get('/orders/view', [
     'viewOrder'
 ]);
 
-
+// ORDER BILL GENERATION
+$router->get('/orders/bill', [
+    'OrderBillController',
+    'generate'
+]);
 // ==========================================
 // PAYMENT MANAGEMENT ROUTES
 // ==========================================

@@ -7,6 +7,10 @@ $items = $order['items'] ?? [];
 $additionalWork = $order['additional_work'] ?? [];
 $baseAmount = (float) ($order['total_amount'] ?? 0);
 $gstAmount = (float) ($order['gst_amount'] ?? 0);
+$gstType = $order['gst_type'] ?? 'none';
+$sgstAmount = $gstType === 'intra' ? round($gstAmount / 2, 2) : 0.00;
+$cgstAmount = $gstType === 'intra' ? round($gstAmount - $sgstAmount, 2) : 0.00;
+$igstAmount = $gstType === 'inter' ? $gstAmount : 0.00;
 
 $finalAmount = (
     isset($order['payable_amount']) &&
@@ -435,20 +439,31 @@ $companyName = $order['company_name'] ?? '';
 
     <hr>
 
-    <!-- GST AMOUNT: DISPLAY ONLY WHEN GST IS APPLIED -->
+    <!-- GST BREAKDOWN: SHOW THE TAX TYPE SAVED WITH THIS ORDER -->
 
-    <?php if ($gstAmount > 0): ?>
-
+    <?php if ($gstAmount > 0 && $gstType === 'intra'): ?>
+        <div class="order-summary-row">
+            <span>SGST (9%)</span>
+            <strong><?= $money($sgstAmount) ?></strong>
+        </div>
+        <div class="order-summary-row">
+            <span>CGST (9%)</span>
+            <strong><?= $money($cgstAmount) ?></strong>
+        </div>
+        <hr>
+    <?php elseif ($gstAmount > 0 && $gstType === 'inter'): ?>
+        <div class="order-summary-row">
+            <span>IGST (18%)</span>
+            <strong><?= $money($igstAmount) ?></strong>
+        </div>
+        <hr>
+    <?php elseif ($gstAmount > 0): ?>
+        <!-- Existing orders created before GST type was introduced. -->
         <div class="order-summary-row">
             <span>GST Amount (18%)</span>
-
-            <strong>
-                <?= $money($gstAmount) ?>
-            </strong>
+            <strong><?= $money($gstAmount) ?></strong>
         </div>
-
         <hr>
-
     <?php endif; ?>
 
     <!-- FINAL ORDER AMOUNT -->

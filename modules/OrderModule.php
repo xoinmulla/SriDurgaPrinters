@@ -316,13 +316,28 @@ class OrderModule
         );
 
         // GST CALCULATION — ORDER LEVEL
-        $gstEnabled = ($input['gst_enabled'] ?? '0') === '1';
+        // 'intra' = SGST 9% + CGST 9%; 'inter' = IGST 18%; 'none' = no GST.
+        $gstType = $input['gst_type'] ?? null;
 
+        // Backward compatibility for any older form still submitting gst_enabled.
+        if ($gstType === null) {
+            $gstType = (($input['gst_enabled'] ?? '0') === '1') ? 'intra' : 'none';
+        }
+
+        if (!in_array($gstType, ['none', 'intra', 'inter'], true)) {
+            $errors['gst_type'] = 'Select a valid GST type.';
+            $gstType = 'none';
+        }
+
+        $gstEnabled = $gstType !== 'none';
         $gstRate = $gstEnabled ? 18.00 : 0.00;
-
         $gstAmount = $gstEnabled
             ? round($totalAmount * $gstRate / 100, 2)
             : 0.00;
+
+        $sgstAmount = $gstType === 'intra' ? round($gstAmount / 2, 2) : 0.00;
+        $cgstAmount = $gstType === 'intra' ? round($gstAmount - $sgstAmount, 2) : 0.00;
+        $igstAmount = $gstType === 'inter' ? $gstAmount : 0.00;
 
         $payableAmount = round($totalAmount + $gstAmount, 2);
 
@@ -352,6 +367,7 @@ class OrderModule
                 'calculation_status' => 'calculated',
                 'remarks' => $remarks,
                 'gst_status' => $gstEnabled ? 1 : 0,
+                'gst_type' => $gstType,
                 'gst_rate' => $gstRate,
                 'gst_amount' => $gstAmount,
                 'payable_amount' => $payableAmount,
@@ -370,8 +386,12 @@ class OrderModule
                 'additional_amount' => $additionalAmount,
                 'total_amount' => $totalAmount,
                 'gst_status' => $gstEnabled ? 1 : 0,
+                'gst_type' => $gstType,
                 'gst_rate' => $gstRate,
                 'gst_amount' => $gstAmount,
+                'sgst_amount' => $sgstAmount,
+                'cgst_amount' => $cgstAmount,
+                'igst_amount' => $igstAmount,
                 'payable_amount' => $payableAmount
             ]
         ];

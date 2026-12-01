@@ -543,29 +543,56 @@ if (empty($oldItems)) {
             <strong>Total Order Amount</strong>
             <strong id="grandTotal">₹0.00</strong>
         </div>
-        <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+        <?php
+            // Retain the selected tax mode when the form is redisplayed after validation.
+            $selectedGstType = $formData['gst_type'] ?? (
+                (($formData['gst_enabled'] ?? '0') === '1') ? 'intra' : 'none'
+            );
+            if (!in_array($selectedGstType, ['none', 'intra', 'inter'], true)) {
+                $selectedGstType = 'none';
+            }
+        ?>
+        <input type="hidden" name="gst_type" id="gstTypeInput" value="<?= htmlspecialchars($selectedGstType, ENT_QUOTES, 'UTF-8') ?>">
 
-            <div>
-                <strong>Apply GST (18%)</strong>
-                <small class="text-secondary d-block">
-                    Add 18% GST to the total order amount
-                </small>
+        <div class="mt-4 mb-3">
+            <strong>GST Type (18%)</strong>
+            <small class="text-secondary d-block mb-3">
+                Choose SGST + CGST for intra-state supply, or IGST for inter-state supply.
+            </small>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="sgstToggle" <?= $selectedGstType === 'intra' ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="sgstToggle">SGST 9%</label>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="cgstToggle" <?= $selectedGstType === 'intra' ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="cgstToggle">CGST 9%</label>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="igstToggle" <?= $selectedGstType === 'inter' ? 'checked' : '' ?>>
+                        <label class="form-check-label" for="igstToggle">IGST 18%</label>
+                    </div>
+                </div>
             </div>
-
-            <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" id="gstToggle" name="gst_enabled" value="1"
-                    <?= (($formData['gst_enabled'] ?? '0') === '1') ? 'checked' : '' ?>>
-
-                <label class="form-check-label" for="gstToggle">
-                    GST 18%
-                </label>
-            </div>
-
         </div>
 
-        <div class="order-summary-row">
-            <span>GST Amount (18%)</span>
-            <strong id="gstAmount">₹0.00</strong>
+        <div class="order-summary-row" id="sgstSummaryRow" style="display:none;">
+            <span>SGST (9%)</span>
+            <strong id="sgstAmount">₹0.00</strong>
+        </div>
+        <div class="order-summary-row" id="cgstSummaryRow" style="display:none;">
+            <span>CGST (9%)</span>
+            <strong id="cgstAmount">₹0.00</strong>
+        </div>
+        <div class="order-summary-row" id="igstSummaryRow" style="display:none;">
+            <span>IGST (18%)</span>
+            <strong id="igstAmount">₹0.00</strong>
         </div>
 
         <hr>
@@ -641,7 +668,19 @@ if (empty($oldItems)) {
         const creasingOption =
             document.querySelector('[name="creasing_option"]');
 
-        const gstToggle = document.getElementById('gstToggle');
+        const sgstToggle = document.getElementById('sgstToggle');
+        const cgstToggle = document.getElementById('cgstToggle');
+        const igstToggle = document.getElementById('igstToggle');
+        const gstTypeInput = document.getElementById('gstTypeInput');
+
+        // SGST and CGST always work as a pair. IGST is mutually exclusive.
+        function setGstType(type) {
+            const selected = ['none', 'intra', 'inter'].includes(type) ? type : 'none';
+            gstTypeInput.value = selected;
+            sgstToggle.checked = selected === 'intra';
+            cgstToggle.checked = selected === 'intra';
+            igstToggle.checked = selected === 'inter';
+        }
 
         // Get actual pricing settings from PHP
         const pricing = <?= json_encode(
@@ -802,11 +841,14 @@ if (empty($oldItems)) {
             // TOTAL ORDER AMOUNT
             const grandTotal = productTotal + additionalTotal;
 
-            // GST CALCULATION
-            const gstAmount = gstToggle.checked
+            // GST CALCULATION — SGST + CGST OR IGST (never both)
+            const gstType = gstTypeInput.value;
+            const gstAmount = gstType === 'intra'
                 ? grandTotal * 0.18
-                : 0;
-
+                : (gstType === 'inter' ? grandTotal * 0.18 : 0);
+            const sgstAmount = gstType === 'intra' ? gstAmount / 2 : 0;
+            const cgstAmount = gstType === 'intra' ? gstAmount - sgstAmount : 0;
+            const igstAmount = gstType === 'inter' ? gstAmount : 0;
             const finalPayable = grandTotal + gstAmount;
 
             // UPDATE ORDER SUMMARY
@@ -825,8 +867,12 @@ if (empty($oldItems)) {
             document.getElementById('grandTotal').textContent =
                 money(grandTotal);
 
-            document.getElementById('gstAmount').textContent =
-                money(gstAmount);
+            document.getElementById('sgstAmount').textContent = money(sgstAmount);
+            document.getElementById('cgstAmount').textContent = money(cgstAmount);
+            document.getElementById('igstAmount').textContent = money(igstAmount);
+            document.getElementById('sgstSummaryRow').style.display = gstType === 'intra' ? 'flex' : 'none';
+            document.getElementById('cgstSummaryRow').style.display = gstType === 'intra' ? 'flex' : 'none';
+            document.getElementById('igstSummaryRow').style.display = gstType === 'inter' ? 'flex' : 'none';
 
             document.getElementById('finalPayable').textContent =
                 money(finalPayable);
@@ -926,9 +972,23 @@ if (empty($oldItems)) {
 
         customerSelect.addEventListener('change', updateCustomer);
 
-        gstToggle.addEventListener('change', calculateTotals);
+        sgstToggle.addEventListener('change', function () {
+            setGstType(this.checked ? 'intra' : 'none');
+            calculateTotals();
+        });
+
+        cgstToggle.addEventListener('change', function () {
+            setGstType(this.checked ? 'intra' : 'none');
+            calculateTotals();
+        });
+
+        igstToggle.addEventListener('change', function () {
+            setGstType(this.checked ? 'inter' : 'none');
+            calculateTotals();
+        });
 
         // INITIALIZE
+        setGstType(gstTypeInput.value);
         itemsContainer.querySelectorAll('.order-item')
             .forEach(bindRow);
 
