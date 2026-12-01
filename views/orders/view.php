@@ -209,6 +209,7 @@ $companyName = $order['company_name'] ?? '';
 </div>
 
 
+
 <!-- ORDER ITEMS -->
 
 <div class="custom-card mb-4">
@@ -226,6 +227,7 @@ $companyName = $order['company_name'] ?? '';
                 <tr>
                     <th>#</th>
                     <th>Product Name</th>
+                    <th>Job Name</th>
                     <th>Printing Side</th>
                     <th>Quantity</th>
                     <th>Unit Price</th>
@@ -249,6 +251,12 @@ $companyName = $order['company_name'] ?? '';
                                         $item['product_name'] ?? '-'
                                     ) ?>
                                 </strong>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars(
+                                    trim($item['job_name'] ?? '') ?: '-'
+                                ) ?>
                             </td>
 
                             <td>
@@ -282,7 +290,7 @@ $companyName = $order['company_name'] ?? '';
                 <?php else: ?>
 
                     <tr>
-                        <td colspan="6" class="text-center py-4">
+                        <td colspan="7" class="text-center py-4">
                             No order items found.
                         </td>
                     </tr>
@@ -296,6 +304,7 @@ $companyName = $order['company_name'] ?? '';
     </div>
 
 </div>
+
 
 
 <!-- ADDITIONAL WORK -->

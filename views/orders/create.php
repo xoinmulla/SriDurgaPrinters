@@ -14,6 +14,7 @@ if (empty($oldItems)) {
     $oldItems = [
         [
             'product_id' => '',
+            'job_name' => '',
             'printing_side' => 'Front',
             'quantity' => 1
         ]
@@ -205,6 +206,7 @@ if (empty($oldItems)) {
                     <tr>
                         <th>#</th>
                         <th>Product Name</th>
+                        <th>Job Name</th>
                         <th>Printing Side</th>
                         <th>Quantity</th>
                         <th>Unit Price (₹)</th>
@@ -237,7 +239,7 @@ if (empty($oldItems)) {
                                                ENT_QUOTES,
                                                'UTF-8'
                                            ) ?>" data-front-back-price="<?= htmlspecialchars(
-                                                (string) ($product['front_back_price'] ?? $product['price']),
+                                                (string) ($product['front_back_price'] ?? 0),
                                                 ENT_QUOTES,
                                                 'UTF-8'
                                             ) ?>" <?= (
@@ -252,6 +254,17 @@ if (empty($oldItems)) {
 
                                 </select>
 
+                            </td>
+
+                            <td>
+                                <input
+                                    type="text"
+                                    name="items[<?= $index ?>][job_name]"
+                                    class="form-control-custom job-name-input"
+                                    maxlength="150"
+                                    placeholder="Enter job name"
+                                    value="<?= htmlspecialchars($item['job_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                >
                             </td>
 
                             <td>
@@ -901,8 +914,39 @@ if (empty($oldItems)) {
         // BIND PRODUCT ROW EVENTS
         function bindRow(row) {
 
-            row.querySelector('.product-select')
-                .addEventListener('change', calculateTotals);
+            const productSelect = row.querySelector('.product-select');
+            const sideSelect = row.querySelector('.side-select');
+
+            // Enable Front & Back only when this product has a valid price.
+            function updatePrintingSideOptions() {
+                const selectedProduct = productSelect.selectedOptions[0];
+                const frontBackOption = Array.from(sideSelect.options)
+                    .find(option => option.value === 'Front & Back');
+
+                const frontBackPrice = Number(
+                    selectedProduct?.dataset.frontBackPrice ?? 0
+                );
+
+                const frontBackAvailable =
+                    Number.isFinite(frontBackPrice) && frontBackPrice > 0;
+
+                if (frontBackOption) {
+                    frontBackOption.disabled = !frontBackAvailable;
+                }
+
+                // Reset to Front if the selected product does not support Front & Back.
+                if (!frontBackAvailable && sideSelect.value === 'Front & Back') {
+                    sideSelect.value = 'Front';
+                }
+            }
+
+            productSelect.addEventListener('change', function () {
+                updatePrintingSideOptions();
+                calculateTotals();
+            });
+
+            // Apply on initial load and for newly cloned rows.
+            updatePrintingSideOptions();
 
             row.querySelector('.quantity-input')
                 .addEventListener('input', calculateTotals);
@@ -937,6 +981,7 @@ if (empty($oldItems)) {
             const newRow = firstRow.cloneNode(true);
 
             newRow.querySelector('.product-select').value = '';
+            newRow.querySelector('.job-name-input').value = '';
             newRow.querySelector('.side-select').value = 'Front';
 
             newRow.querySelector('.quantity-input').value = 1;

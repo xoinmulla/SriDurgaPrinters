@@ -568,7 +568,14 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
                 <input type="date" name="printing_date" class="form-control-custom"
                     value="<?= htmlspecialchars($printingDate ?? date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>" required>
             </div>
-            <div class="col-md-2 d-flex align-items-end">
+            <div class="col-md-5">
+                <label class="form-label">Search Printing Details</label>
+                <input type="search" name="printing_search" id="printingReportSearch" class="form-control-custom"
+                    placeholder="Search product, job name, date or customer..."
+                    value="<?= htmlspecialchars($printingSearch ?? '', ENT_QUOTES, 'UTF-8') ?>" maxlength="100"
+                    autocomplete="off">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
                 <button type="submit" class="btn-primary-custom w-100">
                     <i class="fa-solid fa-filter me-1"></i> Generate
                 </button>
@@ -612,6 +619,8 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
             <input type="hidden" name="printing_date"
                 value="<?= htmlspecialchars($printingDate ?? date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="printing_page" value="<?= (int) ($printingPage ?? 1) ?>">
+            <input type="hidden" name="printing_search"
+                value="<?= htmlspecialchars($printingSearch ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
@@ -628,7 +637,9 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Order ID</th>
+                            <th>Product Name</th>
+                            <th>Job Name</th>
+                            <th>Date</th>
                             <th>Company Name</th>
                             <th>Quantity</th>
                             <th>Printing Type</th>
@@ -642,7 +653,12 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
                             <?php foreach ($printingRows as $i => $row): ?>
                                 <tr>
                                     <td><?= (($printingPage ?? 1) - 1) * 10 + $i + 1 ?></td>
-                                    <td><strong><?= htmlspecialchars($row['order_number'], ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                    <td><strong><?= htmlspecialchars($row['product_name'] ?? '-', ENT_QUOTES, 'UTF-8') ?></strong>
+                                    </td>
+                                    <td><?= htmlspecialchars(($row['job_name'] ?? '') !== '' ? $row['job_name'] : '-', ENT_QUOTES, 'UTF-8') ?>
+                                    </td>
+                                    <td><?= !empty($row['order_date']) ? date('d M Y', strtotime($row['order_date'])) : '-' ?>
+                                    </td>
                                     <td><?= htmlspecialchars($row['company_name'] ?: $row['customer_name'], ENT_QUOTES, 'UTF-8') ?>
                                     </td>
                                     <td><?= number_format((int) $row['quantity']) ?></td>
@@ -655,11 +671,9 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
                                     <td><strong><?= number_format((int) $row['prints']) ?></strong></td>
                                     <td>
                                         <input type="number" class="form-control-custom printing-quantity-input"
-                                            name="printed[<?= (int) $row['order_item_id'] ?>]"
-                                            value="<?= (int) $row['printed'] ?>" min="0"
+                                            name="printed[<?= (int) $row['order_item_id'] ?>]" value="0" min="0"
                                             max="<?= (int) $row['max_printable_today'] ?>" step="1"
-                                            data-prints="<?= (int) $row['prints'] ?>"
-                                            data-prior="<?= (int) $row['prior_printed'] ?>" required>
+                                            data-remaining="<?= (int) $row['max_printable_today'] ?>" required>
                                     </td>
                                     <td>
                                         <strong
@@ -671,7 +685,7 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="8" class="text-center py-4 text-secondary">
+                                <td colspan="10" class="text-center py-4 text-secondary">
                                     No outstanding Front or Front &amp; Back printing items for this date.
                                 </td>
                             </tr>
@@ -680,23 +694,55 @@ $reportPagination = static function (string $tab, int $currentPage, int $totalRo
                 </table>
             </div>
             <div class="small text-secondary mt-3">
-                Front prints = quantity. Front &amp; Back prints = quantity × 2. Remaining = prints − previous dates'
-                printed quantity − today's printed quantity.
+                Enter only the additional prints completed since the last save. The field resets to 0 after
+                saving or reloading; Remaining already includes all previously saved progress.
             </div>
         </form>
-        <?php $reportPagination('printing', (int) ($printingPage ?? 1), (int) ($printingStats['total_rows'] ?? 0), ['printing_date' => $printingDate]); ?>
+        <?php $reportPagination('printing', (int) ($printingPage ?? 1), (int) ($printingStats['total_rows'] ?? 0), ['printing_date' => $printingDate, 'printing_search' => $printingSearch]); ?>
     </div>
 </section>
 
+
 <script>
-    // Update Remaining immediately while entering today's printed quantity.
+    // Auto-search the complete server-side printing report after the user pauses typing.
+    (function () {
+        const searchInput = document.getElementById('printingReportSearch');
+        if (!searchInput) return;
+
+        const searchForm = searchInput.form;
+        if (!searchForm) return;
+
+        let searchTimer = null;
+        searchInput.addEventListener('input', function () {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(function () {
+                const pageInput = searchForm.querySelector('input[name="printing_page"]');
+                if (pageInput) pageInput.remove();
+                if (typeof searchForm.requestSubmit === 'function') {
+                    searchForm.requestSubmit();
+                } else {
+                    searchForm.submit();
+                }
+            }, 450);
+        });
+    })();
+</script>
+
+<script>
+    // The input is an additional quantity. Never allow it to exceed the
+    // remaining balance already calculated from previously saved progress.
     (function () {
         document.querySelectorAll('.printing-quantity-input').forEach(function (input) {
             input.addEventListener('input', function () {
-                const prints = Number(input.dataset.prints || 0);
-                const prior = Number(input.dataset.prior || 0);
-                const today = Math.max(0, Number.parseInt(input.value || '0', 10) || 0);
-                const remaining = Math.max(0, prints - prior - today);
+                const remainingBeforeEntry = Number(input.dataset.remaining || 0);
+                let additional = Math.max(0, Number.parseInt(input.value || '0', 10) || 0);
+
+                if (additional > remainingBeforeEntry) {
+                    additional = remainingBeforeEntry;
+                    input.value = String(additional);
+                }
+
+                const remaining = Math.max(0, remainingBeforeEntry - additional);
                 const cell = input.closest('tr').querySelector('.printing-remaining-value');
                 if (cell) {
                     cell.textContent = remaining.toLocaleString('en-IN');

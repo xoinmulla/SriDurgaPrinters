@@ -31,6 +31,8 @@ class PaymentOps
                 c.customer_name,
                 c.company_name,
                 c.mobile_number,
+                COALESCE(order_items.product_names, '') AS product_names,
+                COALESCE(order_items.job_names, '') AS job_names,
 
                 COALESCE(
                     (
@@ -47,6 +49,24 @@ class PaymentOps
 
             INNER JOIN customers c
                 ON c.id = o.customer_id
+
+            LEFT JOIN (
+                SELECT
+                    order_id,
+                    GROUP_CONCAT(
+                        DISTINCT product_name
+                        ORDER BY product_name
+                        SEPARATOR ', '
+                    ) AS product_names,
+                    GROUP_CONCAT(
+                        DISTINCT NULLIF(TRIM(job_name), '')
+                        ORDER BY job_name
+                        SEPARATOR ', '
+                    ) AS job_names
+                FROM order_items
+                GROUP BY order_id
+            ) AS order_items
+                ON order_items.order_id = o.id
 
             WHERE 1=1
         ";

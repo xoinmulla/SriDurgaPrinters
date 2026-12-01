@@ -138,6 +138,8 @@ class ReportController extends Controller
 
         // Printing report: date-wise production tracking (independent of payment reports).
         $printingDate = trim($_GET['printing_date'] ?? date('Y-m-d'));
+        $printingSearch = trim($_GET['printing_search'] ?? '');
+        $printingSearch = substr($printingSearch, 0, 100);
         $printingRows = [];
         $printingTotals = [
             'quantity' => 0,
@@ -151,9 +153,13 @@ class ReportController extends Controller
             $printingRows = $this->reportOps->getPrintingReport(
                 $printingDate,
                 $pageSize,
-                ($pageNumbers['printing_page'] - 1) * $pageSize
+                ($pageNumbers['printing_page'] - 1) * $pageSize,
+                $printingSearch
             );
-            $printingStats = $this->reportOps->getPrintingReportStats($printingDate);
+            $printingStats = $this->reportOps->getPrintingReportStats(
+                $printingDate,
+                $printingSearch
+            );
             $printingTotals = [
                 'quantity' => (int) $printingStats['total_quantity'],
                 'front' => (int) $printingStats['total_front'],
@@ -199,6 +205,7 @@ class ReportController extends Controller
             'modePage' => $pageNumbers['mode_page'],
 
             'printingDate' => $printingDate,
+            'printingSearch' => $printingSearch,
             'printingRows' => $printingRows,
             'printingTotals' => $printingTotals,
             'printingReportError' => $printingReportError,
@@ -231,6 +238,7 @@ class ReportController extends Controller
         }
 
         $printingDate = trim($_POST['printing_date'] ?? '');
+        $printingSearch = substr(trim($_POST['printing_search'] ?? ''), 0, 100);
         if (!$this->isValidDate($printingDate)) {
             http_response_code(400);
             exit('Please select a valid printing date.');
@@ -250,7 +258,10 @@ class ReportController extends Controller
         }
 
         header('Location: ' . BASE_URL . '/reports?active_tab=printing&printing_date=' .
-            rawurlencode($printingDate) . '&printing_page=' . max(1, (int) ($_POST['printing_page'] ?? 1)) . '&printing_saved=1');
+            rawurlencode($printingDate) .
+            '&printing_search=' . rawurlencode($printingSearch) .
+            '&printing_page=' . max(1, (int) ($_POST['printing_page'] ?? 1)) .
+            '&printing_saved=1');
         exit;
     }
 

@@ -67,16 +67,17 @@ $cities = $cities ?? [];
 
     <!-- Search and Filter -->
 
-    <form method="GET" action="<?= BASE_URL ?>/customers" class="row g-3 mb-4">
 
-        <div class="col-lg-7">
-            <input type="text" name="q" class="form-control-custom" placeholder="Search by name, company or mobile..."
-                value="<?= htmlspecialchars($search ?? '') ?>">
+    <form method="GET" action="<?= BASE_URL ?>/customers" id="customerSearchForm" class="row g-3 mb-4">
+
+        <div class="col-lg-9">
+            <input type="text" id="customerSearch" name="q" class="form-control-custom"
+                placeholder="Search by name, company or mobile..."
+                value="<?= htmlspecialchars($search ?? '', ENT_QUOTES, 'UTF-8') ?>" autocomplete="off">
         </div>
 
         <div class="col-lg-3">
-            <select name="pending_filter" class="form-select-custom">
-
+            <select name="pending_filter" id="pendingFilter" class="form-select-custom">
                 <option value="all" <?= ($selectedPendingFilter ?? 'all') === 'all' ? 'selected' : '' ?>>
                     All Customers
                 </option>
@@ -84,18 +85,11 @@ $cities = $cities ?? [];
                 <option value="pending" <?= ($selectedPendingFilter ?? 'all') === 'pending' ? 'selected' : '' ?>>
                     Pending Amount
                 </option>
-
             </select>
         </div>
 
-        <div class="col-lg-2">
-            <button type="submit" class="btn-primary-custom w-100">
-                <i class="fa-solid fa-search me-1"></i>
-                Search
-            </button>
-        </div>
-
     </form>
+
 
     <!-- Customer Table -->
 
@@ -343,5 +337,45 @@ $cities = $cities ?? [];
 
     });
 </script>
+<script>
 
+    document.addEventListener('DOMContentLoaded', function () {
+
+        const searchForm = document.getElementById('customerSearchForm');
+        const searchInput = document.getElementById('customerSearch');
+        const pendingFilter = document.getElementById('pendingFilter');
+
+        let searchTimeout;
+
+        // Automatically search while typing
+        searchInput.addEventListener('input', function () {
+
+            clearTimeout(searchTimeout);
+
+            searchTimeout = setTimeout(function () {
+
+                // Reset pagination when searching
+                const pageInput = searchForm.querySelector('[name="page"]');
+
+                if (pageInput) {
+                    pageInput.remove();
+                }
+
+                searchForm.submit();
+
+            }, 400);
+
+        });
+
+        // Automatically apply pending balance filter
+        pendingFilter.addEventListener('change', function () {
+
+            clearTimeout(searchTimeout);
+            searchForm.submit();
+
+        });
+
+    });
+
+</script>
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

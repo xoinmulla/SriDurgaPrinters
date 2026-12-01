@@ -26,15 +26,15 @@ $menuItems = [
         'label' => 'Reports',
         'icon' => 'fa-chart-line',
         'url' => 'reports'
-]
+    ]
 ];
 ?>
 
 <aside class="sidebar" id="sidebar">
 
     <div class="brand">
-        <div class="brand-logo">
-            <i class="fa-solid fa-print"></i>
+        <div class="brand-logo sidebar-brand-image">
+            <img src="<?= BASE_URL ?>/assets/images/durga-digital-prints-logo.png" alt="Sri Durga Digital Prints">
         </div>
 
         <div class="brand-text">
@@ -53,7 +53,7 @@ $menuItems = [
 
                 <i class="fa-solid <?= $item['icon'] ?>"></i>
 
-                <span><?= $item['label'] ?></span>
+                <span><?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?></span>
 
             </a>
 
@@ -63,39 +63,10 @@ $menuItems = [
 
     <div class="sidebar-bottom">
 
-        <div class="sidebar-user mb-3">
-
-            <div class="d-flex align-items-center gap-2">
-
-                <div class="brand-logo" style="width:36px;height:36px;font-size:14px;">
-
-                    <i class="fa-solid fa-user"></i>
-
-                </div>
-
-                <div>
-
-                    <strong class="d-block">
-                        <?= htmlspecialchars(
-                            $_SESSION['auth_user']['full_name'] ?? 'Admin'
-                        ) ?>
-                    </strong>
-
-                    <small class="text-secondary">
-                        <?= htmlspecialchars(
-                            ucfirst($_SESSION['auth_user']['role'] ?? 'Administrator')
-                        ) ?>
-                    </small>
-
-                </div>
-
-            </div>
-
-        </div>
-
         <form method="POST" action="<?= BASE_URL ?>/logout">
 
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+            <input type="hidden" name="csrf_token"
+                value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
             <button type="submit" class="nav-link w-100 border-0 bg-transparent text-start">
 
@@ -118,3 +89,25 @@ $menuItems = [
     </div>
 
 </aside>
+
+<style>
+    .sidebar-brand-image {
+        width: 58px;
+        height: 58px;
+        min-width: 58px;
+        padding: 0;
+        overflow: hidden;
+        background: #fff;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .sidebar-brand-image img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+</style>

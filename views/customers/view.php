@@ -222,40 +222,93 @@ function customerDisplay($value)
 
     <hr class="my-4">
 
-    <!-- CONSOLIDATED BILL ORDER SCOPE -->
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <?php
+    // Display only orders with a real outstanding balance.
+    $pendingOrders = array_values(array_filter(
+        $orders ?? [],
+        static fn($order) => (float) ($order['pending_amount'] ?? 0) > 0.009
+    ));
+    ?>
+
+    <!-- PENDING ORDERS -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+
         <div>
-            <h5 class="mb-1">Order History Included in Consolidated Bill</h5>
-            <small class="text-secondary">The bill actions above include all orders listed for this customer.</small>
+            <h5 class="mb-1">Pending Orders</h5>
+
+            <small class="text-secondary">
+                Only orders with an outstanding balance are shown here.
+                Download one PDF containing all pending orders.
+            </small>
         </div>
-        <span class="status-badge"><?= count($orders ?? []) ?> Orders</span>
+
+        <div class="d-flex align-items-center gap-2">
+
+            <span class="status-badge">
+                <?= count($pendingOrders) ?> Pending
+            </span>
+
+            <?php if (!empty($pendingOrders)): ?>
+
+                <a href="<?= BASE_URL ?>/customer-bills/pending-pdf?customer_id=<?= $customerId ?>"
+                    class="btn-primary-custom" target="_blank" rel="noopener">
+                    <i class="fa-solid fa-file-pdf me-2"></i>
+                    Download All Pending PDF
+                </a>
+
+            <?php endif; ?>
+
+        </div>
+
     </div>
 
-    <?php if (empty($orders)): ?>
-        <div class="text-secondary py-3">No orders are available for this customer yet.</div>
+    <?php if (empty($pendingOrders)): ?>
+        <div class="text-secondary py-3">There are no pending orders for this customer.</div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table align-middle">
                 <thead>
                     <tr>
-                        <th>Order ID</th>
+                        <!-- <th>Order ID</th> -->
+                        <th>Product Name</th>
+                        <th>Job Name</th>
                         <th>Order Date</th>
-                        <th class="text-end">Order Amount</th>
-                        <th class="text-end">Paid</th>
-                        <th class="text-end">Balance</th>
+                        <th class="text-end">Pending Amount</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($orders as $billOrder): ?>
+                    <?php foreach ($pendingOrders as $billOrder): ?>
+                        <?php
+                        $productNames = [];
+                        $jobNames = [];
+
+                        foreach (($billOrder['items'] ?? []) as $billItem) {
+                            $productName = trim((string) ($billItem['product_name'] ?? ''));
+                            $jobName = trim((string) ($billItem['job_name'] ?? ''));
+
+                            if ($productName !== '' && !in_array($productName, $productNames, true)) {
+                                $productNames[] = $productName;
+                            }
+                            if ($jobName !== '' && !in_array($jobName, $jobNames, true)) {
+                                $jobNames[] = $jobName;
+                            }
+                        }
+
+                        $orderId = (int) ($billOrder['id'] ?? 0);
+                        ?>
                         <tr>
-                            <td><?= customerDisplay($billOrder['order_number'] ?? ('#' . $billOrder['id'])) ?></td>
-                            <td><?= !empty($billOrder['order_date']) ? date('d M Y', strtotime($billOrder['order_date'])) : '—' ?>
+                            <!-- <td class="fw-semibold">
+                                <?= customerDisplay($billOrder['order_number'] ?? ('#' . $orderId)) ?>
+                            </td> -->
+                            <td><?= !empty($productNames) ? customerDisplay(implode(', ', $productNames)) : '—' ?></td>
+                            <td><?= !empty($jobNames) ? customerDisplay(implode(', ', $jobNames)) : '—' ?></td>
+                            <td>
+                                <?= !empty($billOrder['order_date']) ? date('d M Y', strtotime($billOrder['order_date'])) : '—' ?>
                             </td>
-                            <td class="text-end">₹<?= number_format((float) $billOrder['bill_payable_amount'], 2) ?></td>
-                            <td class="text-end text-success">₹<?= number_format((float) $billOrder['total_paid'], 2) ?></td>
-                            <td
-                                class="text-end <?= (float) $billOrder['pending_amount'] > 0.009 ? 'text-danger' : 'text-success' ?>">
-                                ₹<?= number_format((float) $billOrder['pending_amount'], 2) ?></td>
+                            <td class="text-end text-danger fw-semibold">
+                                ₹<?= number_format((float) $billOrder['pending_amount'], 2) ?>
+                            </td>
+                            
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

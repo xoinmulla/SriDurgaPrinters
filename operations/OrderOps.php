@@ -39,9 +39,9 @@ class OrderOps
     {
         $stmt = $this->conn->query(
             "SELECT id, product_name, price, front_back_price
-         FROM products
-         WHERE status = 'active'
-         ORDER BY product_name ASC"
+             FROM products
+             WHERE status = 'active'
+             ORDER BY product_name ASC"
         );
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -52,8 +52,8 @@ class OrderOps
     {
         $stmt = $this->conn->prepare(
             "SELECT id, product_name, price, front_back_price
-         FROM products
-         WHERE id = :id AND status = 'active'"
+             FROM products
+             WHERE id = :id AND status = 'active'"
         );
 
         $stmt->execute(['id' => $id]);
@@ -99,7 +99,6 @@ class OrderOps
     }
 
     // Create order with items and additional work
-
     public function createOrder($order, $items, $additionalWork)
     {
         $this->conn->beginTransaction();
@@ -109,38 +108,38 @@ class OrderOps
             // INSERT MAIN ORDER
             $stmt = $this->conn->prepare(
                 "INSERT INTO orders (
-                order_number,
-                customer_id,
-                order_date,
-                product_amount,
-                half_cutting_amount,
-                lamination_amount,
-                creasing_amount,
-                total_amount,
-                gst_status,
-                gst_type,
-                gst_rate,
-gst_amount,
-payable_amount,
-                calculation_status,
-                remarks
-            ) VALUES (
-                :order_number,
-                :customer_id,
-                :order_date,
-                :product_amount,
-                :half_cutting_amount,
-                :lamination_amount,
-                :creasing_amount,
-                :total_amount,
-                :gst_status,
-                :gst_type,
-                :gst_rate,
-:gst_amount,
-:payable_amount,
-                :calculation_status,
-                :remarks
-            )"
+                    order_number,
+                    customer_id,
+                    order_date,
+                    product_amount,
+                    half_cutting_amount,
+                    lamination_amount,
+                    creasing_amount,
+                    total_amount,
+                    gst_status,
+                    gst_type,
+                    gst_rate,
+                    gst_amount,
+                    payable_amount,
+                    calculation_status,
+                    remarks
+                ) VALUES (
+                    :order_number,
+                    :customer_id,
+                    :order_date,
+                    :product_amount,
+                    :half_cutting_amount,
+                    :lamination_amount,
+                    :creasing_amount,
+                    :total_amount,
+                    :gst_status,
+                    :gst_type,
+                    :gst_rate,
+                    :gst_amount,
+                    :payable_amount,
+                    :calculation_status,
+                    :remarks
+                )"
             );
 
             $stmt->execute([
@@ -163,25 +162,27 @@ payable_amount,
 
             $orderId = (int) $this->conn->lastInsertId();
 
-            // INSERT ORDER ITEMS
+            // INSERT ORDER ITEMS (Job Name is stored per item)
             $itemStmt = $this->conn->prepare(
                 "INSERT INTO order_items (
-                order_id,
-                product_id,
-                product_name,
-                printing_side,
-                quantity,
-                unit_price,
-                product_amount
-            ) VALUES (
-                :order_id,
-                :product_id,
-                :product_name,
-                :printing_side,
-                :quantity,
-                :unit_price,
-                :product_amount
-            )"
+                    order_id,
+                    product_id,
+                    product_name,
+                    job_name,
+                    printing_side,
+                    quantity,
+                    unit_price,
+                    product_amount
+                ) VALUES (
+                    :order_id,
+                    :product_id,
+                    :product_name,
+                    :job_name,
+                    :printing_side,
+                    :quantity,
+                    :unit_price,
+                    :product_amount
+                )"
             );
 
             foreach ($items as $item) {
@@ -190,6 +191,7 @@ payable_amount,
                     'order_id' => $orderId,
                     'product_id' => $item['product_id'],
                     'product_name' => $item['product_name'],
+                    'job_name' => $item['job_name'] ?? '',
                     'printing_side' => $item['printing_side'],
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
@@ -200,22 +202,22 @@ payable_amount,
             // INSERT ADDITIONAL WORK
             $workStmt = $this->conn->prepare(
                 "INSERT INTO order_additional_work (
-                order_id,
-                service_type,
-                option_name,
-                service_side,
-                quantity,
-                unit_price,
-                amount
-            ) VALUES (
-                :order_id,
-                :service_type,
-                :option_name,
-                :service_side,
-                :quantity,
-                :unit_price,
-                :amount
-            )"
+                    order_id,
+                    service_type,
+                    option_name,
+                    service_side,
+                    quantity,
+                    unit_price,
+                    amount
+                ) VALUES (
+                    :order_id,
+                    :service_type,
+                    :option_name,
+                    :service_side,
+                    :quantity,
+                    :unit_price,
+                    :amount
+                )"
             );
 
             foreach ($additionalWork as $work) {
@@ -245,31 +247,65 @@ payable_amount,
         }
     }
 
-
     // Get all orders
+
+    // Get all orders with search support
     public function getAll($search = '')
     {
         $sql = "
-            SELECT
-                o.*,
-                c.customer_name,
-                c.company_name,
-                c.mobile_number
-            FROM orders o
-            INNER JOIN customers c
-                ON c.id = o.customer_id
-        ";
+        SELECT
+            o.*,
+            c.customer_name,
+            c.company_name,
+            c.mobile_number,
+
+            (
+                SELECT GROUP_CONCAT(
+                    oi.product_name
+                    ORDER BY oi.id ASC
+                    SEPARATOR '\n'
+                )
+                FROM order_items oi
+                WHERE oi.order_id = o.id
+            ) AS product_names
+
+        FROM orders o
+
+        INNER JOIN customers c
+            ON c.id = o.customer_id
+    ";
 
         $params = [];
 
         if ($search !== '') {
             $sql .= "
-                WHERE o.order_number LIKE :search
-                OR c.customer_name LIKE :search
-                OR c.mobile_number LIKE :search
-            ";
+            WHERE
+                o.order_number LIKE :order_number
+                OR c.customer_name LIKE :customer_name
+                OR COALESCE(c.company_name, '') LIKE :company_name
+                OR c.mobile_number LIKE :mobile_number
 
-            $params['search'] = "%{$search}%";
+                OR EXISTS (
+                    SELECT 1
+                    FROM order_items oi_search
+                    WHERE oi_search.order_id = o.id
+                    AND (
+                        oi_search.job_name LIKE :job_name
+                        OR oi_search.product_name LIKE :product_name
+                    )
+                )
+        ";
+
+            $searchValue = "%{$search}%";
+
+            $params = [
+                'order_number' => $searchValue,
+                'customer_name' => $searchValue,
+                'company_name' => $searchValue,
+                'mobile_number' => $searchValue,
+                'job_name' => $searchValue,
+                'product_name' => $searchValue
+            ];
         }
 
         $sql .= " ORDER BY o.id DESC";
@@ -279,6 +315,7 @@ payable_amount,
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
 
     // Get individual order
     public function getById($id)

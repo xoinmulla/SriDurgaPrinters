@@ -164,6 +164,12 @@ $router->get('/orders/bill', [
     'OrderBillController',
     'generate'
 ]);
+
+// PENDING PAYMENT PDF
+$router->get('/customer-bills/pending-pdf', [
+    'CustomerBillController',
+    'pendingPdf'
+]);
 // ==========================================
 // PAYMENT MANAGEMENT ROUTES
 // ==========================================

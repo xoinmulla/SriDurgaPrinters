@@ -1,4 +1,3 @@
-
 <?php
 
 class OrderController extends Controller
@@ -23,14 +22,29 @@ class OrderController extends Controller
     // ORDER LISTING
     // --------------------------------
 
+
     public function index()
     {
         $search = trim($_GET['q'] ?? '');
 
+        $orders = $this->orderOps->getAll($search);
+
+        // AJAX search response
+        if (isset($_GET['ajax']) && $_GET['ajax'] === '1') {
+            header('Content-Type: application/json; charset=utf-8');
+
+            echo json_encode([
+                'orders' => $orders,
+                'count' => count($orders)
+            ]);
+
+            return;
+        }
+
         $this->view('orders/index', [
             'pageTitle' => 'Orders',
             'currentPage' => 'orders',
-            'orders' => $this->orderOps->getAll($search),
+            'orders' => $orders,
             'search' => $search,
             'success' => $_SESSION['flash_success'] ?? '',
             'error' => $_SESSION['flash_error'] ?? ''
@@ -41,6 +55,7 @@ class OrderController extends Controller
             $_SESSION['flash_error']
         );
     }
+
 
     // --------------------------------
     // CREATE ORDER FORM
@@ -100,9 +115,7 @@ class OrderController extends Controller
             $_SESSION['flash_success'] =
                 'Order created successfully!';
 
-            $this->redirect(
-                '/orders/view?id=' . $orderId
-            );
+            $this->redirect('/orders');
 
         } catch (Throwable $e) {
 

@@ -106,7 +106,18 @@ class OrderModule
                 continue;
             }
 
-            // Always use database price, never browser price.
+            // Front & Back is available only when this product has
+            // a separately configured price greater than zero.
+            // This server-side check also prevents bypassing the UI restriction.
+            if (
+                $printingSide === 'Front & Back' &&
+                (float) ($product['front_back_price'] ?? 0) <= 0
+            ) {
+                $errors["items.$index.printing_side"] =
+                    'Front & Back printing is not available for this product.';
+                continue;
+            }
+
             // Always use database price, never browser price.
             if ($printingSide === 'Front') {
 
@@ -114,9 +125,7 @@ class OrderModule
 
             } elseif ($printingSide === 'Front & Back') {
 
-                $unitPrice = (float) (
-                    $product['front_back_price'] ?? $product['price']
-                );
+                $unitPrice = (float) $product['front_back_price'];
 
             } else {
 
@@ -130,6 +139,19 @@ class OrderModule
                 continue;
             }
 
+            // Job name is optional and belongs to this individual order item.
+            $jobName = trim((string) ($row['job_name'] ?? ''));
+
+            $jobNameLength = function_exists('mb_strlen')
+                ? mb_strlen($jobName, 'UTF-8')
+                : strlen($jobName);
+
+            if ($jobNameLength > 150) {
+                $errors["items.$index.job_name"] =
+                    'Job Name cannot exceed 150 characters.';
+                continue;
+            }
+
             $amount = round($quantity * $unitPrice, 2);
 
             $productAmount += $amount;
@@ -138,6 +160,7 @@ class OrderModule
             $items[] = [
                 'product_id' => (int) $product['id'],
                 'product_name' => $product['product_name'],
+                'job_name' => $jobName,
                 'printing_side' => $printingSide,
                 'quantity' => $quantity,
                 'unit_price' => number_format($unitPrice, 2, '.', ''),

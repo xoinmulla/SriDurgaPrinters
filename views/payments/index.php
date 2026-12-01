@@ -14,10 +14,8 @@ if (empty($_SESSION['csrf_token'])) {
     </div>
 
     <a href="<?= BASE_URL ?>/payments/create" class="btn-primary-custom">
-
         <i class="fa-solid fa-plus me-2"></i>
         Record Payment
-
     </a>
 
 </div>
@@ -44,10 +42,7 @@ if (empty($_SESSION['csrf_token'])) {
             <small class="text-secondary">Total Payments Received</small>
 
             <h3 class="mt-2 mb-0">
-                ₹<?= number_format(
-                    $summary['total_received'],
-                    2
-                ) ?>
+                ₹<?= number_format($summary['total_received'], 2) ?>
             </h3>
         </div>
     </div>
@@ -57,10 +52,7 @@ if (empty($_SESSION['csrf_token'])) {
             <small class="text-secondary">Outstanding Balance</small>
 
             <h3 class="mt-2 mb-0 text-danger">
-                ₹<?= number_format(
-                    $summary['total_outstanding'],
-                    2
-                ) ?>
+                ₹<?= number_format($summary['total_outstanding'], 2) ?>
             </h3>
         </div>
     </div>
@@ -70,9 +62,7 @@ if (empty($_SESSION['csrf_token'])) {
             <small class="text-secondary">Payment Transactions</small>
 
             <h3 class="mt-2 mb-0">
-                <?= number_format(
-                    $summary['total_transactions']
-                ) ?>
+                <?= number_format($summary['total_transactions']) ?>
             </h3>
         </div>
     </div>
@@ -84,8 +74,7 @@ if (empty($_SESSION['csrf_token'])) {
 
 <div class="custom-card">
 
-    <div class="d-flex justify-content-between
-                align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
 
         <h5 class="card-title mb-0">
             Payment Transactions
@@ -93,43 +82,33 @@ if (empty($_SESSION['csrf_token'])) {
 
     </div>
 
-    <form method="GET" action="<?= BASE_URL ?>/payments" class="row g-3 mb-4">
+    <!-- AUTO SEARCH FORM -->
 
-        <div class="col-md-8">
+    <form method="GET" action="<?= BASE_URL ?>/payments" class="row g-3 mb-4" id="paymentSearchForm" autocomplete="off">
 
-            <input type="text" name="q" class="form-control-custom"
+        <div class="col-md-9">
+
+            <input type="text" name="q" id="paymentSearchInput" class="form-control-custom"
                 placeholder="Search payment number, order, customer or mobile..."
-                value="<?= htmlspecialchars($search) ?>">
+                value="<?= htmlspecialchars($search ?? '', ENT_QUOTES, 'UTF-8') ?>" autocomplete="off">
 
         </div>
 
         <div class="col-md-3">
 
-            <select name="status" class="form-control-custom">
+            <select name="status" id="paymentStatusFilter" class="form-control-custom">
 
                 <option value="">All Status</option>
 
-                <?php foreach (
-                    ['Paid', 'Partially Paid'] as $s
-                ): ?>
+                <?php foreach (['Paid', 'Partially Paid'] as $s): ?>
 
-                    <option value="<?= $s ?>" <?= $status === $s ? 'selected' : '' ?>>
-
-                        <?= $s ?>
-
+                    <option value="<?= htmlspecialchars($s) ?>" <?= ($status ?? '') === $s ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($s) ?>
                     </option>
 
                 <?php endforeach; ?>
 
             </select>
-
-        </div>
-
-        <div class="col-md-1">
-
-            <button class="btn-primary-custom w-100">
-                <i class="fa-solid fa-search"></i>
-            </button>
 
         </div>
 
@@ -141,25 +120,26 @@ if (empty($_SESSION['csrf_token'])) {
         <table class="custom-table">
 
             <thead>
-
                 <tr>
-                    <th>#</th>
-                    <th>Payment ID</th>
-                    <th>Order ID</th>
-                    <th>Customer</th>
+                    <th>No</th>
+                    <th>Company Name</th>
+                    <th>Customer Name</th>
                     <th>Payment Date</th>
+                    <th>Mobile No</th>
+                    <th>Product Name</th>
+                    <th>Job Name</th>
                     <th>Amount Paid</th>
                     <th>Pending Balance</th>
                     <th>Status</th>
                 </tr>
-
             </thead>
 
             <tbody>
 
                 <?php if (!empty($payments)): ?>
 
-                    <?php foreach ($payments as $index => $p): ?>
+                    <?php $serialNumber = 1; ?>
+                    <?php foreach ($payments as $p): ?>
 
                         <?php
                         $pending = max(
@@ -185,74 +165,77 @@ if (empty($_SESSION['csrf_token'])) {
                             tabindex="0" role="link"
                             aria-label="View payment <?= htmlspecialchars($p['payment_number'], ENT_QUOTES, 'UTF-8') ?>">
 
-                            <td><?= $index + 1 ?></td>
+                            <td><?= $serialNumber++ ?></td>
 
                             <td>
                                 <strong>
                                     <?= htmlspecialchars(
-                                        $p['payment_number']
+                                        $p['company_name'] ?: '—',
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+                                </strong>
+                            </td>
+                            <td>
+                                <strong>
+                                    <?= htmlspecialchars(
+                                        $p['customer_name'] ?: '—',
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+                                </strong>
+                            </td>
+
+                            <td>
+                                <?= date('d M Y', strtotime($p['payment_date'])) ?>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars(
+                                    $p['mobile_number'] ?: '—',
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </td>
+
+                            <td>
+                                <strong>
+                                    <?= htmlspecialchars(
+                                        $p['product_names'] ?: '—',
+                                        ENT_QUOTES,
+                                        'UTF-8'
                                     ) ?>
                                 </strong>
                             </td>
 
                             <td>
                                 <?= htmlspecialchars(
-                                    $p['order_number']
+                                    $p['job_names'] ?: '—',
+                                    ENT_QUOTES,
+                                    'UTF-8'
                                 ) ?>
                             </td>
 
                             <td>
                                 <strong>
-                                    <?= htmlspecialchars(
-                                        $p['customer_name']
-                                    ) ?>
-                                </strong>
-
-                                <small class="d-block text-secondary">
-                                    <?= htmlspecialchars(
-                                        $p['mobile_number']
-                                    ) ?>
-                                </small>
-                            </td>
-
-                            <td>
-                                <?= date(
-                                    'd M Y',
-                                    strtotime($p['payment_date'])
-                                ) ?>
-                            </td>
-
-                            <td>
-                                <strong>
-                                    ₹<?= number_format(
-                                        (float) $p['amount_paid'],
-                                        2
-                                    ) ?>
+                                    ₹<?= number_format((float) $p['amount_paid'], 2) ?>
                                 </strong>
                             </td>
 
                             <td>
-                                <span class="<?= $pending > 0
-                                    ? 'text-danger'
-                                    : 'text-success' ?>">
-
+                                <span class="<?= $pending > 0 ? 'text-danger' : 'text-success' ?>">
                                     ₹<?= number_format($pending, 2) ?>
-
                                 </span>
                             </td>
 
                             <td>
-
                                 <span class="status-badge <?= $paymentStatus === 'Paid'
                                     ? 'balance-paid'
                                     : ($paymentStatus === 'Pending'
                                         ? 'balance-pending'
                                         : 'balance-partial') ?>">
-
                                     <?= $paymentStatus ?>
-
                                 </span>
-
                             </td>
 
                         </tr>
@@ -262,20 +245,17 @@ if (empty($_SESSION['csrf_token'])) {
                 <?php else: ?>
 
                     <tr>
+                        <td colspan="9" class="text-center py-5">
 
-                        <td colspan="8" class="text-center py-5">
-
-                            <i class="fa-solid fa-wallet fa-2x
-                                      text-secondary mb-3"></i>
+                            <i class="fa-solid fa-wallet fa-2x text-secondary mb-3"></i>
 
                             <h6>No Payments Found</h6>
 
                             <p class="text-secondary">
-                                Record your first customer payment.
+                                No matching payment transactions found.
                             </p>
 
                         </td>
-
                     </tr>
 
                 <?php endif; ?>
@@ -292,6 +272,7 @@ if (empty($_SESSION['csrf_token'])) {
 
 </div>
 
+
 <style>
     .payment-clickable-row {
         cursor: pointer;
@@ -307,22 +288,64 @@ if (empty($_SESSION['csrf_token'])) {
     }
 </style>
 
+
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+
+        // ----------------------------------
+        // AUTOMATIC PAYMENT SEARCH
+        // ----------------------------------
+
+        const searchForm = document.getElementById('paymentSearchForm');
+        const searchInput = document.getElementById('paymentSearchInput');
+        const statusFilter = document.getElementById('paymentStatusFilter');
+
+        let searchTimer = null;
+
+        if (searchForm && searchInput && statusFilter) {
+
+            // Search automatically after typing stops
+            searchInput.addEventListener('input', function () {
+
+                clearTimeout(searchTimer);
+
+                searchTimer = setTimeout(function () {
+                    searchForm.submit();
+                }, 350);
+
+            });
+
+            // Apply status filter immediately
+            statusFilter.addEventListener('change', function () {
+
+                clearTimeout(searchTimer);
+                searchForm.submit();
+
+            });
+
+        }
+
+
+        // ----------------------------------
+        // CLICKABLE PAYMENT ROWS
+        // ----------------------------------
 
         document.querySelectorAll('.payment-clickable-row').forEach(function (row) {
 
             row.addEventListener('click', function () {
+
                 const url = this.dataset.href;
 
                 if (url) {
                     window.location.href = url;
                 }
+
             });
 
             row.addEventListener('keydown', function (event) {
 
                 if (event.key === 'Enter' || event.key === ' ') {
+
                     event.preventDefault();
 
                     const url = this.dataset.href;
@@ -330,6 +353,7 @@ if (empty($_SESSION['csrf_token'])) {
                     if (url) {
                         window.location.href = url;
                     }
+
                 }
 
             });

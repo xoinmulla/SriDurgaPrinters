@@ -62,7 +62,7 @@ $errors = $errors ?? [];
             <!-- FRONT & BACK PRICE -->
             <div class="col-md-4">
                 <label for="frontBackPrice" class="form-label">
-                    Front &amp; Back Price (₹) <span class="required">*</span>
+                    Front &amp; Back Price (₹)
                 </label>
 
                 <input type="number" id="frontBackPrice" name="front_back_price" class="form-control-custom"

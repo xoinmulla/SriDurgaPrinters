@@ -16,7 +16,7 @@ class CustomerBillOps
         $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($orders as &$order) {
-            $itemStmt = $this->conn->prepare("\n                SELECT product_name, printing_side, quantity, unit_price, product_amount\n                FROM order_items\n                WHERE order_id = :order_id\n                ORDER BY id ASC\n            ");
+            $itemStmt = $this->conn->prepare("\n                SELECT product_name, job_name, printing_side, quantity, unit_price, product_amount\n                FROM order_items\n                WHERE order_id = :order_id\n                ORDER BY id ASC\n            ");
             $itemStmt->execute(['order_id' => $order['id']]);
             $order['items'] = $itemStmt->fetchAll(PDO::FETCH_ASSOC);
 

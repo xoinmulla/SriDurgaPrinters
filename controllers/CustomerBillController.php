@@ -23,6 +23,124 @@ class CustomerBillController extends Controller
         $this->generate('cash');
     }
 
+
+    /**
+     * Generate a separate pending-payment PDF for one customer's one order.
+     * Existing GST and cash bill actions remain unchanged.
+     */
+    public function pendingPdf(): void
+    {
+        $customerId = filter_var(
+            $_GET['customer_id'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        $hasOrderId = isset($_GET['order_id']) && $_GET['order_id'] !== '';
+
+        $orderId = $hasOrderId
+            ? filter_var($_GET['order_id'], FILTER_VALIDATE_INT)
+            : null;
+
+        if (
+            !$customerId ||
+            $customerId < 1 ||
+            ($hasOrderId && (!$orderId || $orderId < 1))
+        ) {
+            http_response_code(400);
+            exit('Invalid customer or order.');
+        }
+
+        $customer = $this->customerOps->getById((int) $customerId);
+
+        if (!$customer) {
+            http_response_code(404);
+            exit('Customer not found.');
+        }
+
+        $orders = $this->billOps->getCustomerOrders((int) $customerId);
+
+        // -------------------------------------------------
+        // EXISTING INDIVIDUAL ORDER PDF
+        // Preserve the current functionality.
+        // -------------------------------------------------
+
+        if ($hasOrderId) {
+
+            $selectedOrder = null;
+
+            foreach ($orders as $order) {
+                if ((int) $order['id'] === (int) $orderId) {
+                    $selectedOrder = $order;
+                    break;
+                }
+            }
+
+            if (!$selectedOrder) {
+                http_response_code(404);
+                exit('Order not found for this customer.');
+            }
+
+            if ((float) ($selectedOrder['pending_amount'] ?? 0) <= 0.009) {
+                http_response_code(404);
+                exit('This order has no pending amount.');
+            }
+
+            require_once dirname(__DIR__) . '/libraries/PendingPaymentPDF.php';
+
+            $pdf = new PendingPaymentPDF();
+            $pdf->generatePendingStatement($customer, $selectedOrder);
+
+            $safeOrderNumber = preg_replace(
+                '/[^A-Za-z0-9_-]/',
+                '-',
+                (string) ($selectedOrder['order_number'] ?? ('ORDER-' . $orderId))
+            );
+
+            $pdf->Output('D', 'Pending-' . $safeOrderNumber . '.pdf');
+            exit;
+        }
+
+        // -------------------------------------------------
+        // CONSOLIDATED PENDING PDF FOR ALL PENDING ORDERS
+        // -------------------------------------------------
+
+        $pendingOrders = array_values(array_filter(
+            $orders,
+            static fn($order) =>
+                (float) ($order['pending_amount'] ?? 0) > 0.009
+        ));
+
+        if (empty($pendingOrders)) {
+            http_response_code(404);
+            exit('This customer has no pending orders.');
+        }
+
+        require_once dirname(__DIR__) . '/libraries/PendingPaymentPDF.php';
+
+        $pdf = new PendingPaymentPDF();
+
+        $pdf->generateConsolidatedPendingStatement(
+            $customer,
+            $pendingOrders
+        );
+
+        $safeCustomerName = preg_replace(
+            '/[^A-Za-z0-9_-]/',
+            '-',
+            (string) (
+                ($customer['company_name'] ?? '')
+                ?: ($customer['customer_name'] ?? 'Customer')
+            )
+        );
+
+        $pdf->Output(
+            'D',
+            'Pending-' . $safeCustomerName . '-' . date('Ymd') . '.pdf'
+        );
+
+        exit;
+    }
+
     private function generate(string $type): void
     {
         $customerId = filter_var($_GET['customer_id'] ?? null, FILTER_VALIDATE_INT);

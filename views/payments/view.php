@@ -24,13 +24,13 @@ $status = $pending <= 0.009
 
     <div class="d-flex gap-2">
 
-        <a href="<?= BASE_URL ?>/payments/edit?id=<?= (int)$payment['id'] ?>"
+        <!-- <a href="<?= BASE_URL ?>/payments/edit?id=<?= (int)$payment['id'] ?>"
            class="btn-primary-custom">
 
             <i class="fa-solid fa-pen me-2"></i>
             Edit Payment
 
-        </a>
+        </a> -->
 
         <a href="<?= BASE_URL ?>/payments"
            class="btn-outline-custom">

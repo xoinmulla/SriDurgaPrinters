@@ -202,7 +202,7 @@ class ReportOps
      * quantity is still outstanding. A completed row remains visible on the
      * date it was completed, then drops off later dates.
      */
-    public function getPrintingReport(string $reportDate, ?int $limit = null, int $offset = 0): array
+    public function getPrintingReport(string $reportDate, ?int $limit = null, int $offset = 0, string $search = ''): array
     {
         $sql = "
             SELECT
@@ -210,6 +210,8 @@ class ReportOps
                 o.id AS order_id,
                 o.order_number,
                 o.order_date,
+                oi.product_name,
+                oi.job_name,
                 c.company_name,
                 c.customer_name,
                 oi.quantity,
@@ -218,7 +220,7 @@ class ReportOps
                     WHEN oi.printing_side = 'Front & Back' THEN oi.quantity * 2
                     ELSE oi.quantity
                 END AS prints,
-                COALESCE(today_progress.printed_quantity, 0) AS printed,
+                0 AS printed,
                 GREATEST(
                     0,
                     CASE
@@ -232,8 +234,7 @@ class ReportOps
                     CASE
                         WHEN oi.printing_side = 'Front & Back' THEN oi.quantity * 2
                         ELSE oi.quantity
-                    END - COALESCE(total_progress.total_printed, 0) +
-                    COALESCE(today_progress.printed_quantity, 0)
+                    END - COALESCE(total_progress.total_printed, 0)
                 ) AS prior_printed
             FROM order_items oi
             INNER JOIN orders o ON o.id = oi.order_id
@@ -256,18 +257,48 @@ class ReportOps
                     END > COALESCE(total_progress.total_printed, 0)
                     OR COALESCE(today_progress.printed_quantity, 0) > 0
               )
-            ORDER BY o.order_date ASC, o.id ASC, oi.id ASC
         ";
+
+        $search = trim($search);
+        $params = [
+            'total_date' => $reportDate,
+            'today_date' => $reportDate,
+            'order_date' => $reportDate
+        ];
+
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $sql .= "
+              AND (
+                    oi.product_name LIKE :search_product
+                    OR COALESCE(oi.job_name, '') LIKE :search_job
+                    OR COALESCE(c.company_name, '') LIKE :search_company
+                    OR c.customer_name LIKE :search_customer
+                    OR oi.printing_side LIKE :search_side
+                    OR DATE_FORMAT(o.order_date, '%d-%m-%Y') LIKE :search_date_dmy
+                    OR DATE_FORMAT(o.order_date, '%Y-%m-%d') LIKE :search_date_iso
+                    OR DATE_FORMAT(o.order_date, '%d %b %Y') LIKE :search_date_text
+              )
+            ";
+            $params += [
+                'search_product' => $like,
+                'search_job' => $like,
+                'search_company' => $like,
+                'search_customer' => $like,
+                'search_side' => $like,
+                'search_date_dmy' => $like,
+                'search_date_iso' => $like,
+                'search_date_text' => $like
+            ];
+        }
+
+        $sql .= " ORDER BY o.order_date DESC, o.id DESC, oi.id DESC";
         if ($limit !== null) {
             $sql .= " LIMIT " . max(1, $limit) . " OFFSET " . max(0, $offset);
         }
         $stmt = $this->conn->prepare($sql);
 
-        $stmt->execute([
-            'total_date' => $reportDate,
-            'today_date' => $reportDate,
-            'order_date' => $reportDate
-        ]);
+        $stmt->execute($params);
 
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -279,7 +310,9 @@ class ReportOps
             $row['cumulative_printed'] = (int) $row['cumulative_printed'];
             $row['remaining'] = (int) $row['remaining'];
             $row['prior_printed'] = max(0, $row['cumulative_printed'] - $row['printed']);
-            $row['max_printable_today'] = max(0, $row['prints'] - $row['prior_printed']);
+            // The input is an additional quantity for this save, not a replacement
+            // for the amount already saved today. Limit it to the true remaining balance.
+            $row['max_printable_today'] = max(0, $row['remaining']);
         }
         unset($row);
 
@@ -337,8 +370,8 @@ class ReportOps
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: ['total_rows' => 0, 'total_amount' => 0];
     }
 
-    /** Aggregate printing queue totals without loading every row into PHP. */
-    public function getPrintingReportStats(string $reportDate): array
+    /** Aggregate printing queue totals, optionally matching the printing search. */
+    public function getPrintingReportStats(string $reportDate, string $search = ''): array
     {
         $sql = "SELECT COUNT(*) AS total_rows,
                        COALESCE(SUM(q.quantity), 0) AS total_quantity,
@@ -346,11 +379,14 @@ class ReportOps
                        COALESCE(SUM(CASE WHEN q.printing_side = 'Front & Back' THEN q.prints ELSE 0 END), 0) AS total_front_back
                 FROM (
                     SELECT oi.quantity, oi.printing_side,
+                           oi.product_name, oi.job_name,
+                           o.order_date, c.company_name, c.customer_name,
                            CASE WHEN oi.printing_side = 'Front & Back' THEN oi.quantity * 2 ELSE oi.quantity END AS prints,
                            COALESCE(tp.total_printed, 0) AS total_printed,
                            COALESCE(dp.printed_quantity, 0) AS today_printed
                     FROM order_items oi
                     INNER JOIN orders o ON o.id = oi.order_id
+                    INNER JOIN customers c ON c.id = o.customer_id
                     LEFT JOIN (
                         SELECT order_item_id, SUM(printed_quantity) AS total_printed
                         FROM printing_report_progress WHERE report_date <= :total_date GROUP BY order_item_id
@@ -358,31 +394,83 @@ class ReportOps
                     LEFT JOIN printing_report_progress dp ON dp.order_item_id = oi.id AND dp.report_date = :today_date
                     WHERE o.order_date <= :order_date AND oi.printing_side IN ('Front', 'Front & Back')
                 ) q
-                WHERE q.prints > q.total_printed OR q.today_printed > 0";
+                WHERE (q.prints > q.total_printed OR q.today_printed > 0)";
+
+        $params = [
+            'total_date' => $reportDate,
+            'today_date' => $reportDate,
+            'order_date' => $reportDate
+        ];
+
+        $search = trim($search);
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $sql .= " AND (
+                q.product_name LIKE :search_product
+                OR COALESCE(q.job_name, '') LIKE :search_job
+                OR COALESCE(q.company_name, '') LIKE :search_company
+                OR q.customer_name LIKE :search_customer
+                OR q.printing_side LIKE :search_side
+                OR DATE_FORMAT(q.order_date, '%d-%m-%Y') LIKE :search_date_dmy
+                OR DATE_FORMAT(q.order_date, '%Y-%m-%d') LIKE :search_date_iso
+                OR DATE_FORMAT(q.order_date, '%d %b %Y') LIKE :search_date_text
+            )";
+            $params += [
+                'search_product' => $like,
+                'search_job' => $like,
+                'search_company' => $like,
+                'search_customer' => $like,
+                'search_side' => $like,
+                'search_date_dmy' => $like,
+                'search_date_iso' => $like,
+                'search_date_text' => $like
+            ];
+        }
+
         $stmt = $this->conn->prepare($sql);
-        $stmt->execute(['total_date' => $reportDate, 'today_date' => $reportDate, 'order_date' => $reportDate]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: ['total_rows' => 0, 'total_quantity' => 0, 'total_front' => 0, 'total_front_back' => 0];
+        $stmt->execute($params);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: [
+            'total_rows' => 0,
+            'total_quantity' => 0,
+            'total_front' => 0,
+            'total_front_back' => 0
+        ];
     }
 
-    /** Save or update per-order-item printed quantities for one date. */
+    /**
+     * Add newly printed quantities to the selected date.
+     * Each submission is an increment; previously saved progress is retained.
+     */
     public function savePrintingProgress(string $reportDate, array $printedValues): void
     {
         $this->conn->beginTransaction();
 
         try {
+            // Lock the order item so concurrent submissions cannot exceed its print limit.
             $itemStmt = $this->conn->prepare("
                 SELECT oi.quantity, oi.printing_side, o.order_date
                 FROM order_items oi
                 INNER JOIN orders o ON o.id = oi.order_id
                 WHERE oi.id = :item_id
                 LIMIT 1
+                FOR UPDATE
             ");
 
-            $previousStmt = $this->conn->prepare("
+            // All progress through the selected date, including today's saved amount.
+            $totalStmt = $this->conn->prepare("
                 SELECT COALESCE(SUM(printed_quantity), 0)
                 FROM printing_report_progress
                 WHERE order_item_id = :item_id
-                  AND report_date < :report_date
+                  AND report_date <= :report_date
+            ");
+
+            $todayStmt = $this->conn->prepare("
+                SELECT printed_quantity
+                FROM printing_report_progress
+                WHERE order_item_id = :item_id
+                  AND report_date = :report_date
+                LIMIT 1
             ");
 
             $saveStmt = $this->conn->prepare("
@@ -405,37 +493,58 @@ class ReportOps
                     throw new InvalidArgumentException('Printed quantity must be a whole number.');
                 }
 
-                $printed = (int) $printedValue;
-                if ($printed < 0 || $printed > 1000000) {
+                $additionalPrinted = (int) $printedValue;
+                if ($additionalPrinted < 0 || $additionalPrinted > 1000000) {
                     throw new InvalidArgumentException('Printed quantity is outside the allowed range.');
                 }
 
                 $itemStmt->execute(['item_id' => $itemId]);
                 $item = $itemStmt->fetch(PDO::FETCH_ASSOC);
+
                 if (
-                    !$item || !in_array($item['printing_side'], ['Front', 'Front & Back'], true) ||
+                    !$item ||
+                    !in_array($item['printing_side'], ['Front', 'Front & Back'], true) ||
                     $item['order_date'] > $reportDate
                 ) {
                     throw new InvalidArgumentException('One of the selected printing rows is no longer valid.');
                 }
 
-                $prints = (int) $item['quantity'] * ($item['printing_side'] === 'Front & Back' ? 2 : 1);
-                $previousStmt->execute([
+                $prints = (int) $item['quantity'] *
+                    ($item['printing_side'] === 'Front & Back' ? 2 : 1);
+
+                $totalStmt->execute([
                     'item_id' => $itemId,
                     'report_date' => $reportDate
                 ]);
-                $previousPrinted = (int) $previousStmt->fetchColumn();
+                $alreadyPrinted = (int) $totalStmt->fetchColumn();
 
-                if ($printed > ($prints - $previousPrinted)) {
+                $remaining = max(0, $prints - $alreadyPrinted);
+
+                if ($additionalPrinted > $remaining) {
                     throw new InvalidArgumentException(
-                        'Printed quantity cannot exceed the remaining quantity for order item #' . $itemId . '.'
+                        'You can print only ' . $remaining .
+                        ' more copies for order item #' . $itemId . '.'
                     );
                 }
+
+                // A zero input means no new work; do not overwrite saved progress.
+                if ($additionalPrinted === 0) {
+                    continue;
+                }
+
+                $todayStmt->execute([
+                    'item_id' => $itemId,
+                    'report_date' => $reportDate
+                ]);
+                $todayAlreadyPrinted = (int) ($todayStmt->fetchColumn() ?: 0);
+
+                // Accumulate today's new quantity instead of replacing the saved value.
+                $newTodayTotal = $todayAlreadyPrinted + $additionalPrinted;
 
                 $saveStmt->execute([
                     'item_id' => $itemId,
                     'report_date' => $reportDate,
-                    'printed_quantity' => $printed
+                    'printed_quantity' => $newTodayTotal
                 ]);
             }
 

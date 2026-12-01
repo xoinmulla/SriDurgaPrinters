@@ -109,6 +109,7 @@ class PaymentController extends Controller
     // STORE PAYMENT
     // ======================================
 
+
     public function store(): void
     {
         $this->verifyCsrf();
@@ -132,7 +133,8 @@ class PaymentController extends Controller
             $_SESSION['success'] =
                 'Payment recorded successfully.';
 
-            $this->redirect('/payments/view?id=' . $id);
+            // Redirect to Payments Index after successful payment
+            $this->redirect('/payments');
 
         } catch (Throwable $e) {
 
@@ -144,6 +146,7 @@ class PaymentController extends Controller
             $this->redirect('/payments/create');
         }
     }
+
 
     // ======================================
     // VIEW PAYMENT
@@ -173,6 +176,8 @@ class PaymentController extends Controller
         $audit = $this->paymentOps->getPaymentAudit($id);
 
         $this->render('view', [
+            'pageTitle' => 'Payment Details',
+            'currentPage' => 'payments',
             'payment' => $payment,
             'order' => $order,
             'history' => $history,
